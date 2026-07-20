@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Adlinc QA Dashboard</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background: #0f172a;
+    color: #f8fafc;
+    padding: 20px;
+    line-height: 1.5;
+  }
+  .gs-db { max-width: 1200px; margin: 0 auto; }
+  .gs-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 20px; flex-wrap: wrap; gap: 12px;
+  }
+  .gs-header h2 {
+    margin: 0; font-size: 1.5rem; font-weight: 700;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .gs-badge {
+    background: rgba(52,211,153,0.15); color: #34d399;
+    padding: 4px 12px; border-radius: 20px;
+    font-size: 0.75rem; font-weight: 600;
+    border: 1px solid rgba(52,211,153,0.3);
+  }
+  .gs-pills { display: flex; gap: 8px; }
+  .pill {
+    background: #1e293b; border: 1px solid #334155; color: #94a3b8;
+    padding: 6px 16px; border-radius: 20px; font-size: 0.8rem;
+    cursor: pointer; transition: all 0.2s; font-weight: 500;
+  }
+  .pill.active { background: #38bdf8; color: #0f172a; border-color: #38bdf8; font-weight: 600; }
+  .pill:hover:not(.active) { border-color: #38bdf8; color: #f8fafc; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 20px; }
+  .kpi-card {
+    background: #1e293b; border-radius: 12px; padding: 18px;
+    border: 1px solid #334155; transition: transform 0.2s, box-shadow 0.2s;
+    position: relative; overflow: hidden;
+  }
+  .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+  .kpi-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: #38bdf8; opacity: 0.6;
+  }
+  .kpi-card.danger::before { background: #f87171; }
+  .kpi-card.warn::before { background: #fbbf24; }
+  .kpi-card.success::before { background: #34d399; }
+  .kpi-label { font-size: 0.7rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+  .kpi-value { font-size: 1.8rem; font-weight: 700; margin-bottom: 6px; }
+  .kpi-delta { font-size: 0.75rem; display: flex; align-items: center; gap: 4px; }
+  .kpi-delta.up { color: #34d399; }
+  .kpi-delta.down { color: #f87171; }
+  .chart-row { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .chart-card { background: #1e293b; border-radius: 12px; padding: 18px; border: 1px solid #334155; }
+  .chart-title { font-size: 0.85rem; font-weight: 600; margin-bottom: 14px; color: #f8fafc; display: flex; justify-content: space-between; align-items: center; }
+  .chart-sub { font-size: 0.7rem; color: #94a3b8; font-weight: 400; }
+  .bar-wrap { display: flex; flex-direction: column; gap: 10px; }
+  .bar-item { display: flex; align-items: center; gap: 10px; }
+  .bar-label { width: 120px; font-size: 0.7rem; color: #94a3b8; text-align: right; line-height: 1.3; }
+  .bar-track { flex: 1; height: 22px; background: #334155; border-radius: 6px; overflow: hidden; position: relative; }
+  .bar-fill { height: 100%; border-radius: 6px; transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1); position: relative; }
+  .bar-fill::after { content: attr(data-val); position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 0.7rem; font-weight: 600; color: white; opacity: 0.9; }
+  .mini-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+  .mini-table th { text-align: left; color: #94a3b8; font-weight: 600; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; padding: 8px 10px; border-bottom: 1px solid #334155; }
+  .mini-table td { padding: 10px; border-bottom: 1px solid #2d3a4f; }
+  .mini-table tr:hover td { background: rgba(56,189,248,0.04); }
+  .mini-table tr:last-child td { border-bottom: none; }
+  .tag { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 0.7rem; font-weight: 600; }
+  .tag-green { background: rgba(52,211,153,0.15); color: #34d399; }
+  .tag-yellow { background: rgba(251,191,36,0.15); color: #fbbf24; }
+  .tag-red { background: rgba(248,113,113,0.15); color: #f87171; }
+  .tag-blue { background: rgba(56,189,248,0.15); color: #38bdf8; }
+  .score-pill { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; font-weight: 700; font-size: 0.85rem; }
+  .score-excellent { background: rgba(21,128,61,0.2); color: #4ade80; border: 2px solid rgba(21,128,61,0.4); }
+  .score-meets { background: rgba(56,189,248,0.15); color: #38bdf8; border: 2px solid rgba(56,189,248,0.3); }
+  .score-needs { background: rgba(251,191,36,0.15); color: #fbbf24; border: 2px solid rgba(251,191,36,0.3); }
+  .score-unsat { background: rgba(249,115,22,0.15); color: #fb923c; border: 2px solid rgba(249,115,22,0.3); }
+  .score-fail { background: rgba(248,113,113,0.15); color: #f87171; border: 2px solid rgba(248,113,113,0.3); }
+  .heatmap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(40px, 1fr)); gap: 4px; margin-top: 10px; }
+  .heatmap-cell { aspect-ratio: 1; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 700; color: rgba(255,255,255,0.9); cursor: pointer; transition: transform 0.15s; }
+  .heatmap-cell:hover { transform: scale(1.15); z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,0.4); }
+  .heatmap-legend { display: flex; gap: 12px; margin-top: 10px; justify-content: center; font-size: 0.7rem; color: #94a3b8; flex-wrap: wrap; }
+  .heatmap-legend span { display: flex; align-items: center; gap: 4px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+  .section-tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+  .sec-tab { padding: 4px 12px; border-radius: 6px; font-size: 0.75rem; cursor: pointer; border: 1px solid #334155; background: transparent; color: #94a3b8; transition: all 0.2s; }
+  .sec-tab.active { background: #38bdf8; color: #0f172a; border-color: #38bdf8; font-weight: 600; }
+  .sec-tab:hover:not(.active) { border-color: #38bdf8; color: #f8fafc; }
+  .trend-line { height: 100px; position: relative; margin-top: 10px; }
+  .trend-svg { width: 100%; height: 100%; }
+  .gsheet-info { background: rgba(52,211,153,0.08); border: 1px solid rgba(52,211,153,0.2); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; font-size: 0.8rem; color: #34d399; display: flex; align-items: center; gap: 10px; }
+  .loading { text-align: center; padding: 40px; color: #94a3b8; }
+  @media (max-width: 900px) { .kpi-grid { grid-template-columns: repeat(3, 1fr); } .chart-row { grid-template-columns: 1fr; } }
+  @media (max-width: 600px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+
+<div class="gs-db" id="dashboard">
+  <div class="gs-header">
+    <h2>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+      Adlinc QA Dashboard
+      <span class="gs-badge">Google Sheets</span>
+    </h2>
+    <div class="gs-pills">
+      <button class="pill active" onclick="setPeriod('7d')">Last 7 Days</button>
+      <button class="pill" onclick="setPeriod('30d')">Last 30 Days</button>
+      <button class="pill" onclick="setPeriod('90d')">Last 90 Days</button>
+      <button class="pill" onclick="setPeriod('all')">All Time</button>
+    </div>
+  </div>
+
+  <div class="gsheet-info" id="sheetStatus">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+    <span>Loading data from Google Sheets...</span>
+  </div>
+
+  <div id="loadingState" class="loading">Fetching audit data...</div>
+  <div id="dashboardContent" style="display:none;">
+    <div class="kpi-grid" id="kpis"></div>
+
+    <div class="chart-row">
+      <div class="chart-card">
+        <div class="chart-title">Overall Score Trend <span class="chart-sub">Average score per day</span></div>
+        <div class="trend-line" id="trendChart"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Score by Section <span class="chart-sub">Average across all audits</span></div>
+        <div class="bar-wrap" id="sectionBars"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Grade Distribution <span class="chart-sub">% of audits per grade</span></div>
+        <div id="gradeDonut"></div>
+      </div>
+    </div>
+
+    <div class="chart-row">
+      <div class="chart-card">
+        <div class="chart-title">Criteria Heatmap <span class="chart-sub">Average score per criterion</span></div>
+        <div class="section-tabs" id="heatmapTabs"></div>
+        <div class="heatmap-grid" id="heatmapGrid"></div>
+        <div class="heatmap-legend" id="heatmapLegend"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Top Performers <span class="chart-sub">By average overall score</span></div>
+        <table class="mini-table" id="topTable"></table>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Needs Attention <span class="chart-sub">Score &lt; 3.0 or open actions</span></div>
+        <table class="mini-table" id="attentionTable"></table>
+      </div>
+    </div>
+
+    <div class="chart-row" style="grid-template-columns: 1fr 1fr;">
+      <div class="chart-card">
+        <div class="chart-title">Coaching Pipeline <span class="chart-sub">Required vs Initiated</span></div>
+        <div class="bar-wrap" id="coachingBars"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Open Action Items <span class="chart-sub">By owner and due date</span></div>
+        <table class="mini-table" id="actionsTable"></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ============================================
+  // CONFIGURATION - CHANGE THIS
+  // ============================================
+  const SHEET_ID = 'YOUR_SHEET_ID_HERE';
+  const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=Sheet1`;
+
+  // ============================================
+  // DATA STATE
+  // ============================================
+  let allAudits = [];
+  let allActions = [];
+  let currentPeriod = '7d';
+  let currentHeatmapSection = 'A';
+
+  // ============================================
+  // FETCH DATA FROM GOOGLE SHEETS
+  // ============================================
+  async function fetchSheetData() {
+    try {
+      const response = await fetch(SHEET_URL);
+      const csvText = await response.text();
+      const rows = parseCSV(csvText);
+      
+      // Convert rows to audit objects
+      // Adjust column indices based on your actual sheet layout
+      allAudits = rows.slice(1).map((row, idx) => ({
+        id: idx + 1,
+        date: row[2] || '',           // AuditDate column
+        emp: row[0] || '',            // EmployeeName column
+        dept: row[5] || '',           // Department column
+        sup: row[3] || '',            // SupervisorName column
+        shift: row[6] || '',          // Shift column
+        type: row[7] || '',           // CallType column
+        duration: parseFloat(row[8]) || 0,  // CallDuration column
+        overall: parseFloat(row[39]) || 0,  // OverallScore column
+        grade: row[40] || '',         // PerformanceGrade column
+        coachingReq: row[53] || '', // CoachingRequired column
+        coachingInit: row[54] || '',  // CoachingInitiated column
+        actionsOpen: parseInt(row[49]) || 0, // ActionItems_Open column
+        // Section ratings (adjust indices to match your sheet)
+        a: [
+          parseInt(row[11])||0, parseInt(row[12])||0, parseInt(row[13])||0,
+          parseInt(row[14])||0, parseInt(row[15])||0, parseInt(row[16])||0,
+          parseInt(row[17])||0, parseInt(row[18])||0, parseInt(row[19])||0
+        ],
+        b: [
+          parseInt(row[20])||0, parseInt(row[21])||0, parseInt(row[22])||0,
+          parseInt(row[23])||0, parseInt(row[24])||0, parseInt(row[25])||0
+        ],
+        c: [
+          parseInt(row[26])||0, parseInt(row[27])||0, parseInt(row[28])||0,
+          parseInt(row[29])||0, parseInt(row[30])||0
+        ],
+        d: [
+          parseInt(row[31])||0, parseInt(row[32])||0, parseInt(row[33])||0
+        ]
+      })).filter(a => a.emp); // Remove empty rows
+
+      // Parse action items from JSON column if present
+      try {
+        const actionJson = rows.slice(1).map(r => r[52] || '[]'); // ActionItems_JSON column
+        allActions = [];
+        actionJson.forEach((json, idx) => {
+          try {
+            const items = JSON.parse(json);
+            items.forEach(item => {
+              allActions.push({
+                id: allActions.length + 1,
+                auditId: idx + 1,
+                desc: item.action || item.ActionDescription || '',
+                owner: item.owner || item.Owner || '',
+                due: item.due || item.DueDate || '',
+                status: item.status || item.Status || 'No'
+              });
+            });
+          } catch(e) {}
+        });
+      } catch(e) {
+        allActions = [];
+      }
+
+      document.getElementById('loadingState').style.display = 'none';
+      document.getElementById('dashboardContent').style.display = 'block';
+      document.getElementById('sheetStatus').innerHTML = `
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+        <span>Connected to Google Sheets • ${allAudits.length} audits loaded • Last updated: ${new Date().toLocaleTimeString()}</span>
+      `;
+      
+      renderAll();
+      
+    } catch (error) {
+      console.error('Error fetching sheet:', error);
+      document.getElementById('sheetStatus').innerHTML = `
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+        <span style="color:#f87171">Error loading data. Check your Sheet ID and that the sheet is published. Using demo data.</span>
+      `;
+      // Fall back to demo data
+      loadDemoData();
+    }
+  }
+
+  // Simple CSV parser
+  function parseCSV(csv) {
+    const rows = [];
+    const lines = csv.split('\n');
+    lines.forEach(line => {
+      const cols = [];
+      let col = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const char = line[i];
+        if (char === '"') {
+          inQuotes = !inQuotes;
+        } else if (char === ',' && !inQuotes) {
+          cols.push(col.trim());
+          col = '';
+        } else {
+          col += char;
+        }
+      }
+      cols.push(col.trim());
+      rows.push(cols);
+    });
+    return rows;
+  }
+
+  // Demo data fallback
+  function loadDemoData() {
+    allAudits = [
+      { id: 1, date: '2026-07-20', emp: 'John Smith', dept: 'Route 7B', sup: 'Sarah Chen', shift: 'Morning', type: 'Inbound', duration: 8.5, overall: 4.0, grade: 'Meets Expectations', coachingReq: 'Yes', coachingInit: 'No', actionsOpen: 1, a: [4,3,5,3,4,4,5,3,4], b: [4,3,5,4,4,3], c: [4,3,5,4,4], d: [5,4,4] },
+      { id: 2, date: '2026-07-20', emp: 'Jane Doe', dept: 'Route 3A', sup: 'Sarah Chen', shift: 'Afternoon', type: 'Outbound', duration: 12.0, overall: 4.8, grade: 'Excellent', coachingReq: 'No', coachingInit: 'N/A', actionsOpen: 0, a: [5,4,5,4,5,5,5,4,5], b: [5,4,5,5,5,4], c: [5,4,5,5,5], d: [5,5,5] },
+      { id: 3, date: '2026-07-19', emp: 'Mike Johnson', dept: 'Route 9C', sup: 'David Park', shift: 'Night', type: 'Escalation', duration: 15.5, overall: 1.8, grade: 'Fail', coachingReq: 'Yes', coachingInit: 'Yes', actionsOpen: 3, a: [2,1,2,1,2,1,2,1,2], b: [2,1,2,2,2,1], c: [2,1,2,2,1], d: [3,2,2] },
+      { id: 4, date: '2026-07-19', emp: 'Lisa Wong', dept: 'Route 5D', sup: 'Sarah Chen', shift: 'Morning', type: 'Inbound', duration: 6.0, overall: 3.2, grade: 'Needs Work', coachingReq: 'Yes', coachingInit: 'No', actionsOpen: 2, a: [3,3,4,2,3,3,4,3,3], b: [3,3,4,3,3,3], c: [3,2,4,3,3], d: [4,3,3] },
+      { id: 5, date: '2026-07-18', emp: 'Carlos Ruiz', dept: 'Route 2A', sup: 'David Park', shift: 'Afternoon', type: 'Follow-up', duration: 9.5, overall: 4.5, grade: 'Meets Expectations', coachingReq: 'No', coachingInit: 'N/A', actionsOpen: 0, a: [5,4,5,4,5,4,5,4,5], b: [5,4,5,5,4,4], c: [5,4,5,4,5], d: [5,4,5] },
+      { id: 6, date: '2026-07-18', emp: 'Amy Chen', dept: 'Route 7B', sup: 'Sarah Chen', shift: 'Night', type: 'Escalation', duration: 11.0, overall: 2.4, grade: 'Unsatisfactory', coachingReq: 'Yes', coachingInit: 'No', actionsOpen: 2, a: [2,2,3,2,2,2,3,2,2], b: [2,2,3,2,2,2], c: [2,2,3,2,2], d: [3,2,3] },
+      { id: 7, date: '2026-07-17', emp: 'John Smith', dept: 'Route 7B', sup: 'Sarah Chen', shift: 'Morning', type: 'Inbound', duration: 7.5, overall: 3.9, grade: 'Meets Expectations', coachingReq: 'No', coachingInit: 'N/A', actionsOpen: 0, a: [4,3,5,3,4,4,5,3,4], b: [4,3,5,4,4,3], c: [4,3,5,4,4], d: [5,4,4] },
+      { id: 8, date: '2026-07-16', emp: 'Jane Doe', dept: 'Route 3A', sup: 'Sarah Chen', shift: 'Afternoon', type: 'Outbound', duration: 10.0, overall: 4.6, grade: 'Meets Expectations', coachingReq: 'No', coachingInit: 'N/A', actionsOpen: 0, a: [5,4,5,4,5,5,5,4,5], b: [5,4,5,5,5,4], c: [5,4,5,5,5], d: [5,5,5] },
+      { id: 9, date: '2026-07-15', emp: 'Mike Johnson', dept: 'Route 9C', sup: 'David Park', shift: 'Night', type: 'Escalation', duration: 14.0, overall: 2.1, grade: 'Unsatisfactory', coachingReq: 'Yes', coachingInit: 'Yes', actionsOpen: 1, a: [2,2,2,2,2,1,2,2,2], b: [2,2,2,2,2,1], c: [2,2,2,2,1], d: [3,2,2] },
+      { id: 10, date: '2026-07-14', emp: 'Lisa Wong', dept: 'Route 5D', sup: 'Sarah Chen', shift: 'Morning', type: 'Inbound', duration: 5.5, overall: 3.5, grade: 'Needs Work', coachingReq: 'Yes', coachingInit: 'No', actionsOpen: 1, a: [3,3,4,3,3,3,4,3,3], b: [3,3,4,3,3,3], c: [3,3,4,3,3], d: [4,3,3] },
+      { id: 11, date: '2026-07-13', emp: 'Carlos Ruiz', dept: 'Route 2A', sup: 'David Park', shift: 'Afternoon', type: 'Follow-up', duration: 8.0, overall: 4.3, grade: 'Meets Expectations', coachingReq: 'No', coachingInit: 'N/A', actionsOpen: 0, a: [5,4,5,4,4,4,5,4,4], b: [4,4,5,4,4,4], c: [4,4,5,4,4], d: [5,4,4] },
+      { id: 12, date: '2026-07-12', emp: 'Amy Chen', dept: 'Route 7B', sup: 'Sarah Chen', shift: 'Night', type: 'Escalation', duration: 13.0, overall: 2.7, grade: 'Needs Work', coachingReq: 'Yes', coachingInit: 'No', actionsOpen: 2, a: [3,2,3,2,3,2,3,2,3], b: [3,2,3,3,2,2], c: [3,2,3,3,2], d: [3,2,3] },
+    ];
+    
+    allActions = [
+      { id: 1, auditId: 1, desc: 'Reduce dead air by acknowledging hold', owner: 'John Smith', due: '2026-07-27', status: 'In Progress' },
+      { id: 2, auditId: 1, desc: 'Review SLA protocol', owner: 'Sarah Chen', due: '2026-07-25', status: 'No' },
+      { id: 3, auditId: 3, desc: 'Mandatory coaching on de-escalation', owner: 'Mike Johnson', due: '2026-07-22', status: 'No' },
+      { id: 4, auditId: 3, desc: 'Shadow top performer 5 shifts', owner: 'David Park', due: '2026-07-26', status: 'No' },
+      { id: 5, auditId: 3, desc: 'Re-audit within 5 business days', owner: 'David Park', due: '2026-07-26', status: 'No' },
+      { id: 6, auditId: 4, desc: 'Improve greeting energy', owner: 'Lisa Wong', due: '2026-07-24', status: 'In Progress' },
+      { id: 7, auditId: 4, desc: 'Review dead air protocol', owner: 'Lisa Wong', due: '2026-07-28', status: 'No' },
+      { id: 8, auditId: 6, desc: 'De-escalation training module', owner: 'Amy Chen', due: '2026-07-23', status: 'No' },
+      { id: 9, auditId: 6, desc: 'SLA refresher session', owner: 'Sarah Chen', due: '2026-07-24', status: 'No' },
+      { id: 10, auditId: 9, desc: 'Follow-up coaching session', owner: 'Mike Johnson', due: '2026-07-20', status: 'No' },
+      { id: 11, auditId: 10, desc: 'Client communication workshop', owner: 'Lisa Wong', due: '2026-07-21', status: 'No' },
+      { id: 12, auditId: 12, desc: 'Night shift protocol review', owner: 'Amy Chen', due: '2026-07-19', status: 'No' },
+    ];
+    
+    document.getElementById('loadingState').style.display = 'none';
+    document.getElementById('dashboardContent').style.display = 'block';
+    renderAll();
+  }
+
+  // ============================================
+  // RENDER FUNCTIONS (same as widget above)
+  // ============================================
+  const criteriaLabels = {
+    A: ['Greeting', 'Complaints', 'Ownership', 'Dead Air', 'SLA Advice', 'Solution Focus', 'Demeanor', 'No Escalation', 'End Call'],
+    B: ['ETA Accurate', 'Proactive Exceptions', 'TMS Match', 'SLA Followed', 'Comm Prefs', 'Escalation Protocol'],
+    C: ['Route Changes', 'Prioritize Urgent', 'Location Tracking', 'Failed Delivery', 'Document Decisions'],
+    D: ['TMS Accurate', 'Speed vs Accuracy', 'Handoff Protocol']
+  };
+
+  const criteriaFull = {
+    A: ['Answers call with warm greeting', 'Handles complaints professionally', 'Takes ownership of failures', 'Minimum dead air maintained', 'Advises based on SLAs', 'Stays solution-focused', 'Maintains positive demeanor', 'Resolves without escalation', 'Ends call courteously'],
+    B: ['Provides accurate ETA', 'Communicates exceptions proactively', 'Updates match TMS records', 'Follows client SLA requirements', 'Follows communication preferences', 'Follows escalation protocol'],
+    C: ['Communicates route changes promptly', 'Prioritizes urgent deliveries', 'Maintains location tracking', 'Handles failed delivery efficiently', 'Documents dispatch decisions'],
+    D: ['Uses TMS accurately', 'Balances speed with accuracy', 'Follows handoff protocol']
+  };
+
+  function getFilteredAudits() {
+    const now = new Date();
+    const days = currentPeriod === '7d' ? 7 : currentPeriod === '30d' ? 30 : currentPeriod === '90d' ? 90 : 9999;
+    return allAudits.filter(a => {
+      const d = new Date(a.date);
+      const diff = (now - d) / (1000 * 60 * 60 * 24);
+      return diff <= days;
+    });
+  }
+
+  function setPeriod(p) {
+    currentPeriod = p;
+    document.querySelectorAll('.pill').forEach(b => b.classList.remove('active'));
+    event.target.classList.add('active');
+    renderAll();
+  }
+
+  function setHeatmapSection(s) {
+    currentHeatmapSection = s;
+    document.querySelectorAll('.sec-tab').forEach(b => b.classList.remove('active'));
+    event.target.classList.add('active');
+    renderHeatmap();
+  }
+
+  function avg(arr) {
+    if (!arr.length) return 0;
+    return arr.reduce((a,b) => a+b, 0) / arr.length;
+  }
+
+  function renderKPIs() {
+    const audits = getFilteredAudits();
+    const total = audits.length;
+    const avgScore = avg(audits.map(a => a.overall));
+    const coachingRate = total ? (audits.filter(a => a.coachingReq === 'Yes').length / total * 100).toFixed(0) : 0;
+    const openActions = allActions.filter(a => a.status !== 'Yes' && audits.find(x => x.id === a.auditId)).length;
+    const overdueActions = allActions.filter(a => {
+      if (a.status === 'Yes') return false;
+      const audit = audits.find(x => x.id === a.auditId);
+      if (!audit) return false;
+      return new Date(a.due) < new Date();
+    }).length;
+
+    const kpis = [
+      { label: 'Total Audits', value: total, delta: '+3 this week', up: true, cls: '' },
+      { label: 'Avg Overall Score', value: avgScore.toFixed(1), delta: avgScore >= 3.5 ? 'On target' : 'Below target', up: avgScore >= 3.5, cls: avgScore < 3.0 ? 'danger' : avgScore < 3.5 ? 'warn' : '' },
+      { label: 'Coaching Rate', value: coachingRate + '%', delta: coachingRate > 30 ? 'High' : 'Normal', up: coachingRate <= 30, cls: coachingRate > 40 ? 'danger' : coachingRate > 30 ? 'warn' : '' },
+      { label: 'Open Actions', value: openActions, delta: overdueActions + ' overdue', up: overdueActions === 0, cls: overdueActions > 2 ? 'danger' : overdueActions > 0 ? 'warn' : 'success' },
+      { label: 'Avg Call Duration', value: avg(audits.map(a => a.duration)).toFixed(1) + 'm', delta: 'Within SLA', up: true, cls: '' }
+    ];
+
+    document.getElementById('kpis').innerHTML = kpis.map((k, i) => `
+      <div class="kpi-card ${k.cls}" style="animation:fadeIn 0.5s ease-out ${i*0.08}s both">
+        <div class="kpi-label">${k.label}</div>
+        <div class="kpi-value">${k.value}</div>
+        <div class="kpi-delta ${k.up ? 'up' : 'down'}">
+          <span>${k.up ? '▲' : '▼'}</span>
+          <span>${k.delta}</span>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function renderTrend() {
+    const audits = getFilteredAudits();
+    const byDate = {};
+    audits.forEach(a => {
+      if (!byDate[a.date]) byDate[a.date] = [];
+      byDate[a.date].push(a.overall);
+    });
+    const dates = Object.keys(byDate).sort();
+    const scores = dates.map(d => avg(byDate[d]).toFixed(2));
+
+    const w = 300, h = 100;
+    const min = 1, max = 5;
+    const range = max - min;
+    const pts = scores.map((s, i) => `${(i/(scores.length-1||1))*w},${h - ((parseFloat(s)-min)/range)*h}`).join(' ');
+    const areaPts = `${pts} ${w},${h} 0,${h}`;
+
+    document.getElementById('trendChart').innerHTML = `
+      <svg class="trend-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.3"/>
+            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <polygon points="${areaPts}" fill="url(#trendGrad)"/>
+        <polyline points="${pts}" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        ${scores.map((s, i) => `<circle cx="${(i/(scores.length-1||1))*w}" cy="${h - ((parseFloat(s)-min)/range)*h}" r="4" fill="#38bdf8" stroke="#0f172a" stroke-width="2"/>`).join('')}
+        <text x="5" y="15" fill="#94a3b8" font-size="9">5.0</text>
+        <text x="5" y="${h-5}" fill="#94a3b8" font-size="9">1.0</text>
+      </svg>
+      <div style="display:flex; justify-content:space-between; margin-top:6px; font-size:0.65rem; color:#64748b;">
+        ${dates.map(d => `<span>${d.slice(5)}</span>`).join('')}
+      </div>
+    `;
+  }
+
+  function renderSectionBars() {
+    const audits = getFilteredAudits();
+    const secA = avg(audits.flatMap(a => a.a));
+    const secB = avg(audits.flatMap(a => a.b));
+    const secC = avg(audits.flatMap(a => a.c));
+    const secD = avg(audits.flatMap(a => a.d));
+    const data = [
+      { name: 'A: Customer Service', val: secA, color: '#38bdf8' },
+      { name: 'B: Quality & Accuracy', val: secB, color: '#a78bfa' },
+      { name: 'C: Dispatch Coord.', val: secC, color: '#34d399' },
+      { name: 'D: Operational Eff.', val: secD, color: '#fbbf24' }
+    ];
+    const max = 5;
+    document.getElementById('sectionBars').innerHTML = data.map((b, i) => `
+      <div class="bar-item" style="animation:fadeIn 0.5s ease-out ${i*0.1}s both">
+        <div class="bar-label">${b.name}</div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:0%;background:${b.color}" data-val="${b.val.toFixed(1)}"></div>
+        </div>
+      </div>
+    `).join('');
+    setTimeout(() => {
+      document.querySelectorAll('#sectionBars .bar-fill').forEach((el, i) => {
+        el.style.width = (data[i].val / max * 100) + '%';
+      });
+    }, 50);
+  }
+
+  function renderGradeDonut() {
+    const audits = getFilteredAudits();
+    const grades = { 'Excellent': 0, 'Meets Expectations': 0, 'Needs Work': 0, 'Unsatisfactory': 0, 'Fail': 0 };
+    audits.forEach(a => { if (grades[a.grade] !== undefined) grades[a.grade]++; });
+    const total = audits.length;
+    const colors = { 'Excellent': '#15803d', 'Meets Expectations': '#38bdf8', 'Needs Work': '#fbbf24', 'Unsatisfactory': '#f97316', 'Fail': '#dc2626' };
+    const entries = Object.entries(grades).filter(([k,v]) => v > 0);
+
+    const r = 45;
+    const c = 2 * Math.PI * r;
+    let offset = 0;
+    let svgContent = `<circle cx="75" cy="75" r="${r}" fill="none" stroke="#334155" stroke-width="18"/>`;
+
+    entries.forEach(([grade, count]) => {
+      const pct = count / total;
+      const dash = pct * c;
+      svgContent += `<circle cx="75" cy="75" r="${r}" fill="none" stroke="${colors[grade]}" stroke-width="18" stroke-dasharray="${dash} ${c-dash}" stroke-dashoffset="${-offset}" stroke-linecap="round" transform="rotate(-90 75 75)"/>`;
+      offset += dash;
+    });
+
+    document.getElementById('gradeDonut').innerHTML = `
+      <div style="display:flex; align-items:center; gap:20px;">
+        <svg width="150" height="150" viewBox="0 0 150 150">
+          ${svgContent}
+          <text x="75" y="70" text-anchor="middle" fill="#f8fafc" font-size="22" font-weight="700">${total}</text>
+          <text x="75" y="88" text-anchor="middle" fill="#94a3b8" font-size="10">Audits</text>
+        </svg>
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          ${entries.map(([g, c]) => `
+            <div style="display:flex; align-items:center; gap:8px; font-size:0.75rem; color:#94a3b8;">
+              <div style="width:10px;height:10px;border-radius:2px;background:${colors[g]}"></div>
+              <span>${g}</span>
+              <span style="margin-left:auto; font-weight:600; color:#f8fafc;">${c} (${(c/total*100).toFixed(0)}%)</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderHeatmap() {
+    const audits = getFilteredAudits();
+    const section = currentHeatmapSection;
+    const labels = criteriaLabels[section];
+    const fullLabels = criteriaFull[section];
+
+    const avgs = labels.map((_, i) => {
+      const vals = audits.flatMap(a => a[section.toLowerCase()][i] !== undefined ? [a[section.toLowerCase()][i]] : []);
+      return vals.length ? avg(vals) : 0;
+    });
+
+    const colorScale = (score) => {
+      if (score >= 4.5) return '#15803d';
+      if (score >= 4.0) return '#16a34a';
+      if (score >= 3.5) return '#38bdf8';
+      if (score >= 3.0) return '#fbbf24';
+      if (score >= 2.5) return '#f97316';
+      return '#dc2626';
+    };
+
+    document.getElementById('heatmapGrid').innerHTML = avgs.map((s, i) => `
+      <div class="heatmap-cell" style="background:${colorScale(s)}" title="${fullLabels[i]}: ${s.toFixed(1)}">
+        ${s.toFixed(1)}
+      </div>
+    `).join('');
+  }
+
+  function renderHeatmapTabs() {
+    document.getElementById('heatmapTabs').innerHTML = ['A','B','C','D'].map(s => `
+      <button class="sec-tab ${s === currentHeatmapSection ? 'active' : ''}" onclick="setHeatmapSection('${s}')">
+        Section ${s}
+      </button>
+    `).join('');
+  }
+
+  function renderHeatmapLegend() {
+    const items = [
+      { color: '#15803d', label: '4.5+ Excellent' },
+      { color: '#16a34a', label: '4.0–4.4' },
+      { color: '#38bdf8', label: '3.5–3.9' },
+      { color: '#fbbf24', label: '3.0–3.4' },
+      { color: '#f97316', label: '2.5–2.9' },
+      { color: '#dc2626', label: '< 2.5 Fail' }
+    ];
+    document.getElementById('heatmapLegend').innerHTML = items.map(item => `
+      <span><div class="legend-dot" style="background:${item.color}"></div>${item.label}</span>
+    `).join('');
+  }
+
+  function getScoreClass(score) {
+    if (score >= 4.5) return 'score-excellent';
+    if (score >= 3.5) return 'score-meets';
+    if (score >= 2.5) return 'score-needs';
+    if (score >= 2.0) return 'score-unsat';
+    return 'score-fail';
+  }
+
+  function renderTopTable() {
+    const audits = getFilteredAudits();
+    const empScores = {};
+    audits.forEach(a => {
+      if (!empScores[a.emp]) empScores[a.emp] = [];
+      empScores[a.emp].push(a.overall);
+    });
+    const ranked = Object.entries(empScores)
+      .map(([emp, scores]) => ({ emp, avg: avg(scores), count: scores.length }))
+      .sort((a, b) => b.avg - a.avg)
+      .slice(0, 5);
+
+    document.getElementById('topTable').innerHTML = `
+      <thead><tr><th>Employee</th><th>Audits</th><th>Avg Score</th></tr></thead>
+      <tbody>
+        ${ranked.map((r, i) => `
+          <tr style="animation:fadeIn 0.5s ease-out ${i*0.06}s both">
+            <td><strong>${r.emp}</strong></td>
+            <td>${r.count}</td>
+            <td><span class="score-pill ${getScoreClass(r.avg)}">${r.avg.toFixed(1)}</span></td>
+          </tr>
+        `).join('')}
+      </tbody>
+    `;
+  }
+
+  function renderAttentionTable() {
+    const audits = getFilteredAudits();
+    const empScores = {};
+    audits.forEach(a => {
+      if (!empScores[a.emp]) empScores[a.emp] = { scores: [], openActions: 0, sup: a.sup };
+      empScores[a.emp].scores.push(a.overall);
+      empScores[a.emp].openActions += a.actionsOpen;
+    });
+    const flagged = Object.entries(empScores)
+      .map(([emp, data]) => ({ emp, avg: avg(data.scores), openActions: data.openActions, sup: data.sup }))
+      .filter(r => r.avg < 3.0 || r.openActions > 0)
+      .sort((a, b) => a.avg - b.avg)
+      .slice(0, 5);
+
+    document.getElementById('attentionTable').innerHTML = `
+      <thead><tr><th>Employee</th><th>Score</th><th>Open Actions</th><th>Supervisor</th></tr></thead>
+      <tbody>
+        ${flagged.map((r, i) => `
+          <tr style="animation:fadeIn 0.5s ease-out ${i*0.06}s both">
+            <td><strong>${r.emp}</strong></td>
+            <td><span class="score-pill ${getScoreClass(r.avg)}">${r.avg.toFixed(1)}</span></td>
+            <td>${r.openActions > 0 ? `<span class="tag tag-red">${r.openActions} open</span>` : '<span class="tag tag-green">0</span>'}</td>
+            <td>${r.sup}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    `;
+  }
+
+  function renderCoachingBars() {
+    const audits = getFilteredAudits();
+    const total = audits.length;
+    const req = audits.filter(a => a.coachingReq === 'Yes').length;
+    const init = audits.filter(a => a.coachingInit === 'Yes').length;
+    const notReq = total - req;
+
+    const data = [
+      { name: 'Coaching Required', val: req, color: '#fbbf24' },
+      { name: 'Coaching Initiated', val: init, color: '#38bdf8' },
+      { name: 'Not Required', val: notReq, color: '#34d399' }
+    ];
+    const max = Math.max(...data.map(d => d.val), 1);
+
+    document.getElementById('coachingBars').innerHTML = data.map((b, i) => `
+      <div class="bar-item" style="animation:fadeIn 0.5s ease-out ${i*0.1}s both">
+        <div class="bar-label">${b.name}</div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:0%;background:${b.color}" data-val="${b.val}"></div>
+        </div>
+      </div>
+    `).join('');
+    setTimeout(() => {
+      document.querySelectorAll('#coachingBars .bar-fill').forEach((el, i) => {
+        el.style.width = (data[i].val / max * 100) + '%';
+      });
+    }, 50);
+  }
+
+  function renderActionsTable() {
+    const audits = getFilteredAudits();
+    const auditIds = audits.map(a => a.id);
+    const open = allActions.filter(a => a.status !== 'Yes' && auditIds.includes(a.auditId))
+      .sort((a, b) => new Date(a.due) - new Date(b.due))
+      .slice(0, 6);
+
+    const isOverdue = (due) => new Date(due) < new Date();
+
+    document.getElementById('actionsTable').innerHTML = `
+      <thead><tr><th>Action</th><th>Owner</th><th>Due</th><th>Status</th></tr></thead>
+      <tbody>
+        ${open.map((a, i) => `
+          <tr style="animation:fadeIn 0.5s ease-out ${i*0.06}s both">
+            <td style="max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${a.desc}">${a.desc}</td>
+            <td>${a.owner}</td>
+            <td>${isOverdue(a.due) ? `<span style="color:#f87171; font-weight:600;">${a.due} ⚠</span>` : a.due}</td>
+            <td><span class="tag ${a.status === 'In Progress' ? 'tag-blue' : 'tag-yellow'}">${a.status}</span></td>
+          </tr>
+        `).join('')}
+      </tbody>
+    `;
+  }
+
+  function renderAll() {
+    renderKPIs();
+    renderTrend();
+    renderSectionBars();
+    renderGradeDonut();
+    renderHeatmapTabs();
+    renderHeatmap();
+    renderHeatmapLegend();
+    renderTopTable();
+    renderAttentionTable();
+    renderCoachingBars();
+    renderActionsTable();
+  }
+
+  // Auto-refresh every 5 minutes
+  setInterval(fetchSheetData, 5 * 60 * 1000);
+
+  // Initial load
+  fetchSheetData();
+</script>
+
+<style>
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+</style>
+
+</body>
+</html>
